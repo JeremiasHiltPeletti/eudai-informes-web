@@ -12,6 +12,7 @@ import * as store from './store.js';
 import { renderReport, mountForPrint } from './report.js';
 import { notify, confirmAction, onNextFrame, debounce } from './ui.js';
 import { keepTypingVisible } from './keyboard.js';
+import { attachAutotext } from './autotext.js';
 import {
   todayISO,
   formatDni,
@@ -34,6 +35,15 @@ const previewFrame = /** @type {HTMLIFrameElement} */ (document.querySelector('[
 const previewStatus = document.querySelector('[data-preview-status]');
 const printButton = document.querySelector('[data-print]');
 const printRoot = document.querySelector('[data-print-root]');
+
+// Tildes y mayúscula inicial en el texto libre. Va antes que los demás
+// escuchas del formulario: al salir de un campo, lo corrige antes de que se
+// valide y se guarde.
+attachAutotext(form, {
+  domicilio: {},
+  diagnostico_medico: {},
+  contenido: { sentences: true },
+});
 
 /* -- Estado ---------------------------------------------------------------- */
 

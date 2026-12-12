@@ -18,6 +18,7 @@ js/sanitize.js         Normalización de texto y fechas
 js/validate.js         Reglas de validación (puras, reutilizables en backend)
 js/format.js           Fechas, nombres, DNI, teléfono, matrícula, edad
 js/store.js            Borrador del informe en curso
+js/autotext.js         Tildes y mayúscula inicial al escribir
 js/report.js           Armado, paginación e impresión del documento
 js/ui.js               Avisos, diálogos, descargas y utilidades
 js/app.js              Enrutado y orquestación

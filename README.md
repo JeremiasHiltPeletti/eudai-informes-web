@@ -26,6 +26,7 @@ Una herramienta centrada en el flujo completo del informe: carga de datos, valid
 - Validación y saneamiento de los datos antes de componer el documento.
 - Vista previa A4 paginada y descarga mediante la impresión del navegador.
 - Borrador automático del informe en curso, para que cerrar la pestaña no se lleve el trabajo.
+- Ayudas de escritura: completa las tildes que faltan (sólo las que no dejan dudas) y pone en mayúscula la primera letra de cada campo y de cada oración del contenido.
 
 ## Tecnologías
 
@@ -39,6 +40,7 @@ HTML, CSS y JavaScript nativo con módulos ES. No requiere dependencias ni compi
 | `report-template.html`, `css/report.css` | Documento A4 y estilos de impresión |
 | `js/schema.js`, `js/sanitize.js`, `js/validate.js` | Campos, saneamiento y validación |
 | `js/store.js` | Borrador del informe en curso |
+| `js/autotext.js` | Tildes y mayúscula inicial al escribir |
 | `js/boot.js`, `js/restore.js`, `js/report.js`, `js/app.js`, `js/ui.js`, `js/keyboard.js`, `js/format.js` | Composición del informe y flujo de la interfaz |
 | `_headers`, `netlify.toml` | Cabeceras y configuración del despliegue |
 
