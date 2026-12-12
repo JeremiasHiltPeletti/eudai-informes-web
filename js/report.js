@@ -191,7 +191,16 @@ function fillSlots(doc, data) {
     if (key === 'page-number' || key === 'content-title') continue;
     slot.textContent = data[key] ?? '';
   }
+
+  // Un dato opcional que no se cargó no se imprime: ni el valor ni su
+  // renglón con etiqueta e ícono. La ficha es una grilla y se acomoda sola.
+  for (const name of OMIT_WHEN_EMPTY) {
+    if (!data[name]?.trim()) doc.querySelector(`.data-field[data-field="${name}"]`)?.remove();
+  }
 }
+
+/** Campos de la ficha del paciente que se omiten del informe si están vacíos. */
+const OMIT_WHEN_EMPTY = Object.freeze(['fecha_nacimiento', 'edad']);
 
 /**
  * Tipografías que hay que tener cargadas antes de medir, con un texto de
