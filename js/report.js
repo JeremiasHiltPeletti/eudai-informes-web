@@ -13,6 +13,7 @@
  */
 
 import { formatDate } from './format.js';
+import { FIELDS } from './schema.js';
 
 /** La plantilla vive en la raíz de la app; este módulo, en `js/`. */
 const TEMPLATE_URL = new URL('../report-template.html', import.meta.url);
@@ -199,8 +200,17 @@ function fillSlots(doc, data) {
   }
 }
 
-/** Campos de la ficha del paciente que se omiten del informe si están vacíos. */
-const OMIT_WHEN_EMPTY = Object.freeze(['fecha_nacimiento', 'edad']);
+/**
+ * Campos que se omiten del informe si están vacíos: todos los opcionales
+ * (DNI, fecha de nacimiento, edad, obra social, afiliado, teléfono,
+ * domicilio, diagnóstico). Salen del esquema, así que un opcional nuevo
+ * también se omite.
+ */
+const OMIT_WHEN_EMPTY = Object.freeze(
+  Object.entries(FIELDS)
+    .filter(([, spec]) => !spec.required)
+    .map(([name]) => name),
+);
 
 /**
  * Tipografías que hay que tener cargadas antes de medir, con un texto de
