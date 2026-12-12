@@ -162,7 +162,6 @@ document.addEventListener('click', (event) => {
 
 /* -- Formulario ------------------------------------------------------------ */
 
-/** Deja el formulario listo: fecha de hoy y borrador recuperado, si existe. */
 /**
  * Si un borrador tiene algo que el usuario haya cargado o cambiado. Cualquier
  * campo cuenta, también una fecha sola: antes se exigían varios campos y un
@@ -173,7 +172,8 @@ function differsFromBlank(draft) {
   return FIELD_NAMES.some((name) => {
     const control = form.elements[name];
     if (!draft[name] || !control) return false;
-    if (name === 'fecha') return draft[name] !== todayISO();
+    // La fecha del informe no se recupera (vale siempre hoy): no cuenta.
+    if (name === 'fecha') return false;
     // Un desplegable vale por defecto su primera opción.
     if (control.tagName === 'SELECT') return draft[name] !== control.options[0]?.value;
     return true;
@@ -220,6 +220,20 @@ function markDraftSeen() {
   }
 }
 
+/**
+ * Última fecha del informe que puso la app sola (no el usuario). Sirve para
+ * pasarla a hoy en una pestaña que quedó abierta de un día para el otro, sin
+ * pisar una fecha que el usuario eligió a mano.
+ */
+let autoFecha = '';
+
+/** Pone la fecha del informe en hoy. */
+function setFechaToday() {
+  autoFecha = todayISO();
+  form.elements.fecha.value = autoFecha;
+}
+
+/** Deja el formulario listo: fecha de hoy y borrador recuperado, si existe. */
 function prepareForm() {
   if (form.dataset.ready === 'true') return;
   form.dataset.ready = 'true';
@@ -227,6 +241,9 @@ function prepareForm() {
   const draft = store.loadDraft();
   if (draft && differsFromBlank(draft)) {
     for (const name of FIELD_NAMES) {
+      // La fecha del informe no se recupera: al abrir, vale siempre hoy. Un
+      // borrador de otro día traía su fecha vieja.
+      if (name === 'fecha') continue;
       if (form.elements[name] && draft[name]) form.elements[name].value = draft[name];
     }
     ageEditedByHand = Boolean(draft.edad);
@@ -239,20 +256,27 @@ function prepareForm() {
     form.reset();
   }
 
-  if (!form.elements.fecha.value) form.elements.fecha.value = todayISO();
+  setFechaToday();
+  syncAge();
   markDraftSeen();
   updateCharCount();
 }
 
 /**
- * Refresca el tope de los selectores de fecha. Se llama al entrar al
- * formulario, no una sola vez al cargar: una pestaña abierta desde ayer
- * seguiría ofreciendo el día de ayer como máximo.
+ * Refresca el tope de los selectores de fecha y, si la fecha del informe la
+ * puso la app un día anterior, la pasa a hoy. Se llama al entrar al
+ * formulario y al volver a la pestaña, no una sola vez al cargar: una pestaña
+ * abierta desde ayer seguiría mostrando el día de ayer.
  */
 function refreshDateLimits() {
   const today = todayISO();
   form.elements.fecha.max = today;
   form.elements.fecha_nacimiento.max = today;
+  const fecha = form.elements.fecha;
+  if (form.dataset.ready === 'true' && (!fecha.value || fecha.value === autoFecha) && autoFecha !== today) {
+    setFechaToday();
+    syncAge();
+  }
 }
 
 /** Vacía el formulario y lo devuelve al estado inicial. */
@@ -260,7 +284,7 @@ function resetForm() {
   // Un autoguardado pendiente volvería a escribir el borrador recién borrado.
   saveDraftSoon.cancel();
   form.reset();
-  form.elements.fecha.value = todayISO();
+  setFechaToday();
   ageEditedByHand = false;
   touchedFields.clear();
   for (const name of FIELD_NAMES) setFieldError(name, '');
@@ -538,6 +562,13 @@ globalThis.addEventListener('pagehide', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveDraftSoon.flush();
+  // Al volver a una pestaña (o a la app en el celular) que quedó abierta
+  // desde otro día, la fecha del informe pasa a hoy.
+  else refreshDateLimits();
+});
+// Lo mismo si el navegador repone la página desde su caché al volver atrás.
+globalThis.addEventListener('pageshow', (event) => {
+  if (event.persisted) refreshDateLimits();
 });
 
 document.querySelector('[data-clear]').addEventListener('click', async () => {

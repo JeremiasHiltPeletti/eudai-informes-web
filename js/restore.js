@@ -21,6 +21,8 @@
       for (const control of form.elements) {
         const value = data[control.name];
         if (!control.name || typeof value !== 'string' || !value) continue;
+        // La fecha del informe no se recupera: vale siempre hoy (abajo).
+        if (control.name === 'fecha') continue;
         if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(control.tagName)) continue;
         control.value = value.slice(0, 10000);
       }
@@ -29,10 +31,10 @@
     // Sin almacenamiento o con un borrador ilegible: `app.js` decide.
   }
 
-  // La fecha del informe vale hoy por defecto; `app.js` la pone igual, pero
+  // La fecha del informe vale siempre hoy; `app.js` la pone igual, pero
   // un instante después del primer pintado, y se veía el campo vacío.
   const fecha = document.getElementById('fecha');
-  if (fecha && !fecha.value) {
+  if (fecha) {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     fecha.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
