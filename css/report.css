@@ -513,10 +513,12 @@ body {
 
 /* Las fichas fluyen (grid), no van posicionadas a mano: así entran los
    campos opcionales sin recalcular coordenadas una por una. */
+/* Sin alto mínimo: los datos opcionales que no se cargaron no se imprimen, y
+   la ficha se achica a lo que queda. Con todos los datos mide lo mismo que
+   antes (pasaba de largo el mínimo). */
 .rcard--patient {
   flex: none;
   inline-size: 113.9mm;
-  min-block-size: 133.8mm;
   padding: 8.4mm 5.2mm;
 }
 
