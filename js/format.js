@@ -18,6 +18,8 @@ const ACRONYMS = new Set([
   'OSDE', 'PAMI', 'IOMA', 'OSECAC', 'OSPE', 'OSDEPYM', 'OSFATUN', 'UPCN',
   'UOM', 'IPS', 'IAPOS', 'IOSFA', 'OSEP', 'DOSUBA', 'OBSBA', 'OSUTHGRA',
   'OSPRERA', 'OSPACA', 'OSMATA', 'SWISS', 'AMFFA', 'ASE', 'OSPIA',
+  'OSER', 'OSPJN', 'OSPEDYC', 'OSPIM', 'OSDOP', 'OSPATCA', 'OSSEG', 'OSPSA',
+  'OSPIL', 'OSPECON', 'OSPLAD', 'OSPAT', 'OSPIP', 'OSPTV', 'OSPERYH', 'OSPIC',
 ]);
 
 /** Especialidades cuya matrícula lleva el prefijo "M. P.". */
@@ -120,6 +122,9 @@ export function formatInsurer(value) {
     .split(/\s+/u)
     .map((word, index) => {
       if (ACRONYMS.has(word.toUpperCase())) return word.toUpperCase();
+      // Una sigla que no está en la lista pero se escribió toda en mayúscula
+      // («OSPEP», «APROSS») se deja como se escribió.
+      if (/^\p{Lu}{2,8}$/u.test(word)) return word;
       if (index > 0 && LOWERCASE_PARTICLES.has(word.toLocaleLowerCase('es-AR'))) {
         return word.toLocaleLowerCase('es-AR');
       }
