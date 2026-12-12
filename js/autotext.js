@@ -8,6 +8,8 @@
  *   «practica/práctica») no se tocan.
  * - **Mayúscula inicial:** la primera letra del campo va en mayúscula. En el
  *   contenido del informe, también la de cada oración y cada renglón.
+ * - **Puntuación:** los signos van pegados a la palabra que corresponde y con
+ *   un espacio del otro lado («parkinson , posee» → «parkinson, posee»).
  *
  * La corrección se hace como si se hubiera tipeado: Ctrl+Z la deshace y el
  * cursor queda donde estaba.
@@ -184,6 +186,62 @@ export function startsSentence(before, sentences) {
   return !ABBREVIATIONS.has(previous);
 }
 
+/* -- Espacios y signos de puntuación -------------------------------------- */
+
+/** Signos que van pegados a la palabra de la izquierda. */
+const CLOSERS = ',;:.?!)]}»…';
+/** Signos que van pegados a la palabra de la derecha. */
+const OPENERS = '([{¿¡«';
+
+const SPACE = '[ \\t\\u00A0]';
+
+/**
+ * Acomoda los espacios alrededor de los signos de puntuación:
+ * «parkinson , posee» → «parkinson, posee»; «dolor;sin» → «dolor; sin»;
+ * «( leve )» → «(leve)»; dos espacios seguidos → uno. Los números no se tocan
+ * («1,5», «3.000», «10:30»), ni las abreviaturas o siglas con punto
+ * («p.ej.», «S.A.»).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function fixSpacing(text) {
+  return (
+    text
+      // Sin espacio antes de «,», «;», «.», «)», …
+      .replace(new RegExp(`(?<=\\S)${SPACE}+(?=[${escape(CLOSERS)}])`, 'gu'), '')
+      // Sin espacio después de «(», «¿», «¡», …
+      .replace(new RegExp(`(?<=[${escape(OPENERS)}])${SPACE}+(?=\\S)`, 'gu'), '')
+      // Con un espacio después de «,», «;», «:», «?», «!» y «)» si sigue una letra.
+      .replace(/([,;:?!)\]}»])(?=\p{L})/gu, '$1 ')
+      // Con un espacio después del punto que cierra una oración y abre otra:
+      // «dolor.el» → «dolor. el» (no «S.A.», «p.ej.» ni un mail).
+      .replace(/\.(?=[\p{L}¿¡«(])/gu, (dot, offset, all) =>
+        endsSentenceWord(all.slice(0, offset)) && !/^\S*@/u.test(all.slice(offset + 1)) ? '. ' : dot,
+      )
+      // Un solo espacio entre palabras (la sangría de un renglón se respeta).
+      .replace(new RegExp(`(?<=\\S)${SPACE}{2,}(?=\\S)`, 'gu'), ' ')
+  );
+}
+
+/**
+ * Si el texto termina en una palabra común (no una sigla, una abreviatura
+ * con puntos, un mail ni una página web), así que un punto después cierra la
+ * oración.
+ *
+ * @param {string} before
+ */
+function endsSentenceWord(before) {
+  if (!/\p{Ll}{2}$/u.test(before)) return false;
+  const token = before.match(/\S*$/u)[0];
+  return !/[@./:]/u.test(token) && !/^www/iu.test(token);
+}
+
+/** Escapa los signos para usarlos dentro de una clase de caracteres. */
+function escape(chars) {
+  return chars.replace(/[\]\\^-]/gu, '\\$&');
+}
+
 /* -- Enganche al formulario ------------------------------------------------ */
 
 /** Lo que cierra una palabra al tipearlo. */
@@ -191,8 +249,7 @@ const WORD_END = /^[\s.,;:!?)\]}"'»…]$/u;
 
 /**
  * Reemplaza un tramo del texto como si se hubiera tipeado (Ctrl+Z lo
- * deshace) y deja el cursor donde estaba. Los reemplazos tienen el mismo
- * largo que el original, así que la posición no cambia.
+ * deshace) y deja el cursor en `caret`.
  *
  * @param {HTMLInputElement|HTMLTextAreaElement} control
  * @param {number} start
@@ -201,6 +258,22 @@ const WORD_END = /^[\s.,;:!?)\]}"'»…]$/u;
  * @param {number} caret
  */
 function replaceRange(control, start, end, text, caret) {
+  applying = true;
+  try {
+    replaceRangeNow(control, start, end, text, caret);
+  } finally {
+    applying = false;
+  }
+}
+
+/**
+ * Si se está aplicando una corrección: el `input` que dispara no se vuelve a
+ * corregir.
+ */
+let applying = false;
+
+function replaceRangeNow(control, start, end, text, caret) {
+  const expected = control.value.length - (end - start) + text.length;
   control.setSelectionRange(start, end);
   let done = false;
   try {
@@ -209,7 +282,7 @@ function replaceRange(control, start, end, text, caret) {
   } catch {
     done = false;
   }
-  if (!done || control.value.slice(start, start + text.length) !== text) {
+  if (!done || control.value.slice(start, start + text.length) !== text || control.value.length !== expected) {
     control.setRangeText(text, start, end);
   }
   control.setSelectionRange(caret, caret);
@@ -258,6 +331,47 @@ export function fixRange(value, start, end, sentences) {
   });
 }
 
+/**
+ * Acomoda los espacios alrededor del carácter recién tipeado (el anterior a
+ * `caret`). Devuelve dónde queda el cursor.
+ *
+ * @param {HTMLInputElement|HTMLTextAreaElement} control
+ * @param {string} typed
+ * @param {number} caret
+ * @returns {number}
+ */
+function fixSpacingTyped(control, typed, caret) {
+  const before = control.value.slice(0, caret - 1);
+
+  // «parkinson ,» → «parkinson,»
+  if (CLOSERS.includes(typed)) {
+    const spaces = before.match(/(?<=\S)[ \t\u00A0]+$/u);
+    if (spaces) {
+      const start = caret - 1 - spaces[0].length;
+      replaceRange(control, start, caret, typed, start + 1);
+      return start + 1;
+    }
+    return caret;
+  }
+
+  if (typed === ' ' || typed === '\u00A0') {
+    // «( » → «(»; y un solo espacio entre palabras.
+    if (/[([{¿¡«]$/u.test(before) || /\S[ \t\u00A0]$/u.test(before)) {
+      replaceRange(control, caret - 1, caret, '', caret - 1);
+      return caret - 1;
+    }
+    return caret;
+  }
+
+  // «posee,ademas» → «posee, ademas»; «dolor.el» → «dolor. el».
+  const afterDot = before.endsWith('.') && endsSentenceWord(before.slice(0, -1));
+  if ((/\p{L}/u.test(typed) && /[,;:?!)\]}»]$/u.test(before)) || (afterDot && /[\p{L}¿¡«(]/u.test(typed))) {
+    replaceRange(control, caret - 1, caret, ` ${typed}`, caret + 1);
+    return caret + 1;
+  }
+  return caret;
+}
+
 /** Lo que entra de una vez y no tipeado: pegar, arrastrar, autocompletar. */
 const BULK_INPUT = new Set(['insertFromPaste', 'insertFromDrop', 'insertReplacementText', 'insertFromYank']);
 
@@ -281,7 +395,7 @@ export function attachAutotext(form, fields) {
     const control = event.target;
     if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return;
     const options = fields[control.name];
-    if (!options || event.isComposing) return;
+    if (!options || event.isComposing || applying) return;
 
     // Texto pegado: se corrige todo lo que entró, de una vez.
     if (BULK_INPUT.has(event.inputType)) {
@@ -292,18 +406,28 @@ export function attachAutotext(form, fields) {
       // Hasta los bordes de las palabras que tocan los extremos.
       while (start > 0 && /\p{L}/u.test(control.value[start - 1])) start -= 1;
       while (end < control.value.length && /\p{L}/u.test(control.value[end])) end += 1;
+      // Un carácter más a la izquierda: un espacio pegado antes de una coma
+      // puede quedar justo antes de lo pegado.
+      if (start > 0) start -= 1;
       const original = control.value.slice(start, end);
-      const fixed = fixRange(control.value, start, end, Boolean(options.sentences));
-      if (fixed !== original) replaceRange(control, start, end, fixed, caret);
+      const spaced = fixSpacing(original);
+      const value = control.value.slice(0, start) + spaced + control.value.slice(end);
+      const fixed = fixRange(value, start, start + spaced.length, Boolean(options.sentences));
+      if (fixed !== original) {
+        replaceRange(control, start, end, fixed, caret + fixed.length - original.length);
+      }
       return;
     }
 
     // Sólo con el cursor quieto en un punto (no al reemplazar una selección).
     if (control.selectionStart !== control.selectionEnd) return;
-    const caret = control.selectionStart ?? control.value.length;
+    let caret = control.selectionStart ?? control.value.length;
 
     const isLineBreak = event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph';
     const data = event.inputType === 'insertText' ? event.data ?? '' : '';
+
+    // Espacios alrededor de los signos.
+    if (data.length === 1) caret = fixSpacingTyped(control, data, caret);
 
     // Se terminó una palabra: tilde.
     if (isLineBreak || WORD_END.test(data)) {
@@ -320,8 +444,8 @@ export function attachAutotext(form, fields) {
     }
   });
 
-  // Al salir del campo: la última palabra (no la siguió ningún espacio) y la
-  // primera letra, por si el texto se pegó.
+  // Al salir del campo: la última palabra (no la siguió ningún espacio), la
+  // primera letra y los espacios alrededor de los signos.
   form.addEventListener(
     'blur',
     (event) => {
@@ -339,6 +463,10 @@ export function attachAutotext(form, fields) {
       control.value = control.value.replace(/^(\s*)(\p{Ll})/u, (_, space, letter) =>
         space + letter.toLocaleUpperCase('es-AR'),
       );
+      // Y los espacios alrededor de los signos en todo el texto, por si algo
+      // se escapó (texto pegado antes de esta versión, por ejemplo).
+      const spaced = fixSpacing(control.value);
+      if (spaced !== control.value) control.value = spaced;
     },
     true, // en captura, antes del formateo y el guardado de `app.js`
   );

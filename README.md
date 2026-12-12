@@ -26,7 +26,7 @@ Una herramienta centrada en el flujo completo del informe: carga de datos, valid
 - Validación y saneamiento de los datos antes de componer el documento.
 - Vista previa A4 paginada y descarga mediante la impresión del navegador.
 - Borrador automático del informe en curso, para que cerrar la pestaña no se lleve el trabajo.
-- Ayudas de escritura: completa las tildes que faltan (sólo las que no dejan dudas) y pone en mayúscula la primera letra de cada campo y de cada oración del contenido.
+- Ayudas de escritura: completa las tildes que faltan (sólo las que no dejan dudas), pone en mayúscula la primera letra de cada campo y de cada oración del contenido, y acomoda los espacios alrededor de los signos de puntuación.
 
 ## Tecnologías
 
