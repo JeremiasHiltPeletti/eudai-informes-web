@@ -231,17 +231,73 @@ function fixWordBefore(control, end, caret) {
 }
 
 /**
+ * Corrige un tramo de texto entero (lo pegado): tildes en cada palabra y
+ * mayúscula al comienzo de cada oración. Devuelve un texto del mismo largo.
+ *
+ * @param {string} value Todo el valor del campo.
+ * @param {number} start Comienzo del tramo (en un borde de palabra).
+ * @param {number} end Fin del tramo (en un borde de palabra).
+ * @param {boolean} sentences Ver `startsSentence`.
+ * @returns {string} El tramo corregido.
+ */
+export function fixRange(value, start, end, sentences) {
+  return value.slice(start, end).replace(/\p{L}+/gu, (word, offset) => {
+    const at = start + offset;
+    const accented = fixAccent(word);
+    let fixed = accented && accented.length === word.length ? accented : word;
+
+    // Basta con mirar el final de lo anterior; con todo el texto, un pegado
+    // largo se volvería lento.
+    const before = at > 120 ? `x${value.slice(at - 120, at)}` : value.slice(0, at);
+    const first = fixed[0];
+    const upper = first.toLocaleUpperCase('es-AR');
+    if (first !== upper && upper.length === 1 && startsSentence(before, sentences)) {
+      fixed = upper + fixed.slice(1);
+    }
+    return fixed;
+  });
+}
+
+/** Lo que entra de una vez y no tipeado: pegar, arrastrar, autocompletar. */
+const BULK_INPUT = new Set(['insertFromPaste', 'insertFromDrop', 'insertReplacementText', 'insertFromYank']);
+
+/**
  * Activa las ayudas en los campos indicados.
  *
  * @param {HTMLFormElement} form
  * @param {Record<string, { sentences?: boolean }>} fields Campo → opciones.
  */
 export function attachAutotext(form, fields) {
+  /** Dónde empieza lo que se está pegando, por campo. */
+  const pasteStart = new WeakMap();
+  form.addEventListener('beforeinput', (event) => {
+    const control = event.target;
+    if (!BULK_INPUT.has(event.inputType)) return;
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return;
+    if (fields[control.name]) pasteStart.set(control, Math.min(control.selectionStart ?? 0, control.selectionEnd ?? 0));
+  });
+
   form.addEventListener('input', (event) => {
     const control = event.target;
     if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return;
     const options = fields[control.name];
     if (!options || event.isComposing) return;
+
+    // Texto pegado: se corrige todo lo que entró, de una vez.
+    if (BULK_INPUT.has(event.inputType)) {
+      const caret = control.selectionEnd ?? control.value.length;
+      let start = pasteStart.get(control) ?? 0;
+      pasteStart.delete(control);
+      let end = caret;
+      // Hasta los bordes de las palabras que tocan los extremos.
+      while (start > 0 && /\p{L}/u.test(control.value[start - 1])) start -= 1;
+      while (end < control.value.length && /\p{L}/u.test(control.value[end])) end += 1;
+      const original = control.value.slice(start, end);
+      const fixed = fixRange(control.value, start, end, Boolean(options.sentences));
+      if (fixed !== original) replaceRange(control, start, end, fixed, caret);
+      return;
+    }
+
     // Sólo con el cursor quieto en un punto (no al reemplazar una selección).
     if (control.selectionStart !== control.selectionEnd) return;
     const caret = control.selectionStart ?? control.value.length;
