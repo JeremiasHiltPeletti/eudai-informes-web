@@ -101,6 +101,7 @@ export async function renderReport(frame, data) {
   const pages = paginate(doc, data.contenido ?? '');
   numberPages(doc);
   fitValues(doc);
+  balanceCards(doc);
 
   const firstPage = doc.querySelector('.page');
   return {
@@ -398,6 +399,41 @@ function fitsInBox(value, box, wrapped) {
   return wrapped
     ? box.scrollHeight <= box.clientHeight + 1
     : value.scrollWidth <= box.clientWidth + 1;
+}
+
+/**
+ * Iguala el alto de las dos fichas grises de la hoja de datos cuando la del
+ * paciente queda más corta que la del profesional (faltan datos opcionales):
+ * las dos toman el alto de la más alta de sus contenidos. Con los datos
+ * completos (o casi) la del paciente pasa de largo y la del profesional
+ * conserva su alto de diseño, sin estirarse.
+ *
+ * Se hace después de `fitValues`, que puede partir un dato largo en dos
+ * líneas y cambiar las alturas.
+ *
+ * @param {Document} doc
+ */
+const TOLERANCE_MM = 10;
+
+function balanceCards(doc) {
+  const patient = /** @type {HTMLElement|null} */ (doc.querySelector('.rcard--patient'));
+  const professional = /** @type {HTMLElement|null} */ (doc.querySelector('.rcard--professional'));
+  if (!patient || !professional) return;
+
+  const designHeight = professional.offsetHeight; // con el mínimo de la hoja de estilos
+  professional.style.minBlockSize = '0';
+  const professionalNatural = professional.offsetHeight;
+  const patientNatural = patient.offsetHeight;
+
+  // Hasta un poco más alta que el diseño (menos de un renglón de diferencia)
+  // también se igualan: dos fichas casi del mismo alto parecen un error.
+  if (patientNatural > designHeight + (TOLERANCE_MM * 96) / 25.4) {
+    professional.style.removeProperty('min-block-size');
+    return;
+  }
+  const height = `${(Math.max(patientNatural, professionalNatural) * 25.4) / 96}mm`;
+  patient.style.minBlockSize = height;
+  professional.style.minBlockSize = height;
 }
 
 /**
